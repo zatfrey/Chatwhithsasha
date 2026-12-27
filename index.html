@@ -69,7 +69,8 @@
   </div>
 
   <script>
-    const BASE = ['https:/', 'ntfy.sh', 'sasha_loxforgames'].join('/');
+    const HOST = ['https:/', 'ntfy.sh'].join('/');
+    const TOPIC = 'sasha_loxforgames';
     let user = localStorage.getItem('u_name') || '';
     let color = localStorage.getItem('u_color') || '#2563eb';
     let snd = localStorage.getItem('u_snd') !== '0';
@@ -133,10 +134,8 @@
       const me = sender === user;
       const d = new Date((ts || Date.now() / 1000) * 1000);
       const time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-
       div.className = urgent ? 'msg alert' : (me ? 'msg me' : 'msg');
       if (me && !urgent) div.style.background = col || color;
-
       const meta = document.createElement('div');
       meta.className = 'meta';
       const who = document.createElement('b');
@@ -145,7 +144,6 @@
       const tm = document.createElement('span');
       tm.textContent = time;
       meta.append(who, tm);
-
       div.append(meta, document.createTextNode(text));
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
@@ -155,11 +153,24 @@
       if (!user) return;
       beep(urgent);
       const tag = (urgent ? 'URGENT' : 'MSG') + '|' + user + '|' + color;
-      const url = BASE + '/publish?message=' + encodeURIComponent(text) + '&title=' + encodeURIComponent(tag) + '&priority=' + (urgent ? 'high' : 'default');
-      fetch(url, { mode: 'no-cors' }).catch(() => addMsg('Система', '#e11d48', 'Ошибка отправки', false));
+      fetch(HOST, {
+        method: 'POST',
+        body: JSON.stringify({
+          topic: TOPIC,
+          message: text,
+          title: tag,
+          priority: urgent ? 4 : 3
+        })
+      })
+      .then(res => {
+        if (!res.ok) throw new Error();
+      })
+      .catch(() => addMsg('Система', '#e11d48', 'Ошибка отправки', false));
     }
 
-    function callPlay() { sendMsg('⚡ ' + user + ' зовёт играть!', true); }
+    function callPlay() {
+      sendMsg('⚡ ' + user + ' зовёт играть!', true);
+    }
 
     document.getElementById('form').onsubmit = e => {
       e.preventDefault();
@@ -172,9 +183,10 @@
     function connect() {
       if (es) es.close();
       document.getElementById('chat').innerHTML = '';
-      seen.clear(); init = true;
+      seen.clear();
+      init = true;
       setTimeout(() => init = false, 1500);
-      es = new EventSource(BASE + '/sse?since=12h');
+      es = new EventSource(HOST + '/' + TOPIC + '/sse?since=12h');
       es.onopen = () => document.getElementById('status').classList.add('on');
       es.onerror = () => document.getElementById('status').classList.remove('on');
       es.onmessage = e => {
