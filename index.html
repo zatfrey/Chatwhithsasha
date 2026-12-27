@@ -98,6 +98,7 @@
 
 <script>
   const NTFY_TOPIC = 'sasha_loxforgames';
+  const TOPIC_URL = ['https://ntfy.sh', NTFY_TOPIC].join('/');
 
   let currentUser = localStorage.getItem('squad_user');
   const seenIds = new Set();
@@ -115,11 +116,9 @@
         const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, now + i * 0.08);
-        
         gain.gain.setValueAtTime(0.001, now + i * 0.08);
         gain.gain.exponentialRampToValueAtTime(isUrgent ? 0.15 : 0.06, now + i * 0.08 + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.45);
-
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now + i * 0.08);
@@ -154,12 +153,12 @@
   async function sendToNtfy(text, isUrgent = false) {
     if (!currentUser) return;
     const headers = {
-      'Title': isUrgent ? currentUser + ' зовёт в игру!' : currentUser,
+      'Title': isUrgent ? currentUser + ' calls to game' : currentUser,
       'Priority': isUrgent ? 'high' : 'default'
     };
     if (isUrgent) headers['Tags'] = 'zap,video_game';
 
-    await fetch('https://ntfy.sh' + NTFY_TOPIC, {
+    await fetch(TOPIC_URL, {
       method: 'POST',
       headers: headers,
       body: JSON.stringify({ user: currentUser, text: text, urgent: isUrgent })
@@ -197,20 +196,26 @@
     const div = document.createElement('div');
     const time = new Date(data.time * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-    if (payload.urgent) {
-      div.className = 'msg alert';
-      div.innerHTML = '<div class="meta"><span>СРОЧНЫЙ СБОР</span><span>' + time + '</span></div>' + escapeHtml(payload.text);
-    } else {
-      div.className = 'msg' + (payload.user === currentUser ? ' me' : '');
-      div.innerHTML = '<div class="meta"><span>' + escapeHtml(payload.user) + '</span><span>' + time + '</span></div>' + escapeHtml(payload.text);
-    }
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+
+    const authorSpan = document.createElement('span');
+    authorSpan.textContent = payload.urgent ? 'СРОЧНЫЙ СБОР' : payload.user;
+
+    const timeSpan = document.createElement('span');
+    timeSpan.textContent = time;
+
+    meta.appendChild(authorSpan);
+    meta.appendChild(timeSpan);
+
+    const bodyText = document.createTextNode(payload.text);
+
+    div.className = payload.urgent ? 'msg alert' : ('msg' + (payload.user === currentUser ? ' me' : ''));
+    div.appendChild(meta);
+    div.appendChild(bodyText);
 
     chatBox.appendChild(div);
     chatBox.scrollTop = chatBox.scrollHeight;
-  }
-
-  function escapeHtml(str) {
-    return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   }
 
   function renderAllAgain() {
@@ -224,7 +229,7 @@
   function startListening() {
     if (eventSource) eventSource.close();
     setTimeout(() => { isInitialLoad = false; }, 1500);
-    eventSource = new EventSource('https://ntfy.sh' + NTFY_TOPIC + '/sse?since=12h');
+    eventSource = new EventSource([TOPIC_URL, 'sse?since=12h'].join('/'));
     eventSource.onmessage = (e) => {
       const data = JSON.parse(e.data);
       if (data.event === 'message') appendMessage(data);
