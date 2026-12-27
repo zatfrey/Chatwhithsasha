@@ -83,7 +83,7 @@
 
 <header>
   <div class="top-bar">
-    <span>Ты: <strong id="current-user-label" style="color:#c084fc"></strong></span>
+    <span>Ты: <strong id="current-user-label" style="color:#c084fc"></strong> <span style="font-size:11px;opacity:0.6">(v4)</span></span>
     <button class="switch-btn" onclick="logout()">Сменить ник</button>
   </div>
   <button id="quick-play-btn" onclick="summonToPlay()">⚡ БЫСТРО ИГРАТЬ</button>
@@ -189,25 +189,20 @@
     chatBox.scrollTop = chatBox.scrollHeight;
   }
 
-  async function sendToNtfy(text, isUrgent = false) {
+  function sendToNtfy(text, isUrgent = false) {
     if (!currentUser) return;
     unlockAudio();
     playChime(isUrgent);
 
     const title = encodeURIComponent(isUrgent ? ('URGENT: ' + currentUser) : currentUser);
+    const msg = encodeURIComponent(text);
     const priority = isUrgent ? 'high' : 'default';
     const tags = isUrgent ? '&tags=zap,video_game' : '';
-    const postUrl = TOPIC_URL + '?title=' + title + '&priority=' + priority + tags;
+    const pubUrl = [TOPIC_URL, 'publish'].join('/') + '?message=' + msg + '&title=' + title + '&priority=' + priority + tags;
 
-    try {
-      await fetch(postUrl, {
-        method: 'POST',
-        mode: 'no-cors',
-        body: text
-      });
-    } catch (err) {
-      drawBubble('Ошибка сети', 'Нет связи с сервером', false);
-    }
+    fetch(pubUrl, { mode: 'no-cors' }).catch(() => {
+      drawBubble('Ошибка сети', 'Не удалось отправить на сервер', false);
+    });
   }
 
   function summonToPlay() {
@@ -266,3 +261,4 @@
 </script>
 </body>
 </html>
+
