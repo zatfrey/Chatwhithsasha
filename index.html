@@ -104,23 +104,35 @@
   const seenIds = new Set();
   const chatBox = document.getElementById('chat-box');
   let isInitialLoad = true;
+  let audioCtx = null;
+
+  function unlockAudio() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
 
   function playChime(isUrgent) {
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const now = ctx.currentTime;
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
       const notes = isUrgent ? [523.25, 659.25, 783.99, 1046.50] : [587.33, 880];
 
       notes.forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, now + i * 0.08);
         gain.gain.setValueAtTime(0.001, now + i * 0.08);
-        gain.gain.exponentialRampToValueAtTime(isUrgent ? 0.15 : 0.06, now + i * 0.08 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(isUrgent ? 0.18 : 0.08, now + i * 0.08 + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.45);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(audioCtx.destination);
         osc.start(now + i * 0.08);
         osc.stop(now + i * 0.08 + 0.5);
       });
@@ -137,6 +149,7 @@
   }
 
   function selectUser(name) {
+    unlockAudio();
     currentUser = name;
     localStorage.setItem('squad_user', name);
     updateLoginUI();
@@ -150,19 +163,55 @@
     updateLoginUI();
   }
 
+  function drawBubble(sender, text, isUrgent, timeUnix) {
+    const div = document.createElement('div');
+    const time = new Date((timeUnix || Math.floor(Date.now() / 1000)) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+
+    const authorSpan = document.createElement('span');
+    authorSpan.textContent = isUrgent ? 'СРОЧНЫЙ СБОР' : sender;
+
+    const timeSpan = document.createElement('span');
+    timeSpan.textContent = time;
+
+    meta.appendChild(authorSpan);
+    meta.appendChild(timeSpan);
+
+    const bodyText = document.createTextNode(text);
+
+    div.className = isUrgent ? 'msg alert' : ('msg' + (sender === currentUser ? ' me' : ''));
+    div.appendChild(meta);
+    div.appendChild(bodyText);
+
+    chatBox.appendChild(div);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
   async function sendToNtfy(text, isUrgent = false) {
     if (!currentUser) return;
+    unlockAudio();
+    playChime(isUrgent);
+
     const headers = {
-      'Title': isUrgent ? currentUser + ' calls to game' : currentUser,
+      'Title': isUrgent ? ('URGENT: ' + currentUser) : currentUser,
       'Priority': isUrgent ? 'high' : 'default'
     };
     if (isUrgent) headers['Tags'] = 'zap,video_game';
 
-    await fetch(TOPIC_URL, {
-      method: 'POST',
-      headers: headers,
-      body: JSON.stringify({ user: currentUser, text: text, urgent: isUrgent })
-    });
+    try {
+      const res = await fetch(TOPIC_URL, {
+        method: 'POST',
+        headers: headers,
+        body: text
+      });
+      if (!res.ok) {
+        drawBubble('Ошибка', 'Сервер ответил кодом ' + res.status, false);
+      }
+    } catch (err) {
+      drawBubble('Ошибка сети', 'Не удалось отправить сообщение (проверь интернет или блокировки)', false);
+    }
   }
 
   function summonToPlay() {
@@ -182,40 +231,19 @@
     if (seenIds.has(data.id)) return;
     seenIds.add(data.id);
 
-    let payload;
-    try {
-      payload = JSON.parse(data.message);
-    } catch {
-      payload = { user: data.title || 'Система', text: data.message, urgent: false };
+    let sender = data.title || 'Система';
+    let isUrgent = false;
+
+    if (sender.startsWith('URGENT: ')) {
+      sender = sender.replace('URGENT: ', '');
+      isUrgent = true;
     }
 
-    if (!isInitialLoad) {
-      playChime(Boolean(payload.urgent));
+    if (!isInitialLoad && sender !== currentUser) {
+      playChime(isUrgent);
     }
 
-    const div = document.createElement('div');
-    const time = new Date(data.time * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-    const meta = document.createElement('div');
-    meta.className = 'meta';
-
-    const authorSpan = document.createElement('span');
-    authorSpan.textContent = payload.urgent ? 'СРОЧНЫЙ СБОР' : payload.user;
-
-    const timeSpan = document.createElement('span');
-    timeSpan.textContent = time;
-
-    meta.appendChild(authorSpan);
-    meta.appendChild(timeSpan);
-
-    const bodyText = document.createTextNode(payload.text);
-
-    div.className = payload.urgent ? 'msg alert' : ('msg' + (payload.user === currentUser ? ' me' : ''));
-    div.appendChild(meta);
-    div.appendChild(bodyText);
-
-    chatBox.appendChild(div);
-    chatBox.scrollTop = chatBox.scrollHeight;
+    drawBubble(sender, data.message, isUrgent, data.time);
   }
 
   function renderAllAgain() {
@@ -236,6 +264,7 @@
     };
   }
 
+  document.body.addEventListener('click', unlockAudio, { once: true });
   updateLoginUI();
   startListening();
 </script>
