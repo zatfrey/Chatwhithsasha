@@ -59,7 +59,7 @@
   }
   .meta { font-size: 11px; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; gap: 10px; }
 
-  form {
+  form#chat-form {
     display: flex; gap: 8px; padding: 12px; background: var(--card); border-top: 1px solid var(--border);
   }
   input {
@@ -83,7 +83,7 @@
 
 <header>
   <div class="top-bar">
-    <span>Ты: <strong id="current-user-label" style="color:#c084fc"></strong> <span style="font-size:11px;opacity:0.6">(v5)</span></span>
+    <span>Ты: <strong id="current-user-label" style="color:#c084fc"></strong> <span style="font-size:11px;opacity:0.6">(v6)</span></span>
     <button class="switch-btn" onclick="logout()">Сменить ник</button>
   </div>
   <button id="quick-play-btn" onclick="summonToPlay()">⚡ БЫСТРО ИГРАТЬ</button>
@@ -94,6 +94,12 @@
 <form id="chat-form">
   <input type="text" id="msg-input" placeholder="Написать сообщение..." autocomplete="off" required>
   <button type="submit">➤</button>
+</form>
+
+<!-- Скрытая форма для отправки без CORS-блокировок -->
+<iframe name="hidden_frame" style="display:none;"></iframe>
+<form id="ntfy-poster" method="POST" target="hidden_frame" style="display:none;">
+  <input type="hidden" name="m" id="ntfy-m">
 </form>
 
 <script>
@@ -189,7 +195,7 @@
     chatBox.scrollTop = chatBox.scrollHeight;
   }
 
-  async function sendToNtfy(text, isUrgent = false) {
+  function sendToNtfy(text, isUrgent = false) {
     if (!currentUser) return;
     unlockAudio();
     playChime(isUrgent);
@@ -197,18 +203,10 @@
     const prefix = isUrgent ? '[URGENT|' + currentUser + '] ' : '[' + currentUser + '] ';
     const fullBody = prefix + text;
 
-    try {
-      const res = await fetch(TOPIC_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-        body: fullBody
-      });
-      if (!res.ok) {
-        drawBubble('Ошибка', 'Код сервера: ' + res.status, false);
-      }
-    } catch (err) {
-      drawBubble('Ошибка сети', 'Браузер заблокировал запрос (' + err.message + ')', false);
-    }
+    const poster = document.getElementById('ntfy-poster');
+    poster.action = TOPIC_URL;
+    document.getElementById('ntfy-m').value = fullBody;
+    poster.submit();
   }
 
   function summonToPlay() {
