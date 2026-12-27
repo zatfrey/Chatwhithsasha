@@ -194,23 +194,19 @@
     unlockAudio();
     playChime(isUrgent);
 
-    const headers = {
-      'Title': isUrgent ? ('URGENT: ' + currentUser) : currentUser,
-      'Priority': isUrgent ? 'high' : 'default'
-    };
-    if (isUrgent) headers['Tags'] = 'zap,video_game';
+    const title = encodeURIComponent(isUrgent ? ('URGENT: ' + currentUser) : currentUser);
+    const priority = isUrgent ? 'high' : 'default';
+    const tags = isUrgent ? '&tags=zap,video_game' : '';
+    const postUrl = TOPIC_URL + '?title=' + title + '&priority=' + priority + tags;
 
     try {
-      const res = await fetch(TOPIC_URL, {
+      await fetch(postUrl, {
         method: 'POST',
-        headers: headers,
+        mode: 'no-cors',
         body: text
       });
-      if (!res.ok) {
-        drawBubble('Ошибка', 'Сервер ответил кодом ' + res.status, false);
-      }
     } catch (err) {
-      drawBubble('Ошибка сети', 'Не удалось отправить сообщение (проверь интернет или блокировки)', false);
+      drawBubble('Ошибка сети', 'Нет связи с сервером', false);
     }
   }
 
