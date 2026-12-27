@@ -3,217 +3,199 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Squad Chat</title>
+  <title>INTERCEPT // 3301</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
-    body { background: #f4f5f7; color: #18181b; height: 100dvh; display: flex; justify-content: center; }
-    .app { width: 100%; max-width: 600px; height: 100%; background: #fff; display: flex; flex-direction: column; border-inline: 1px solid #e4e6eb; }
-    #login { position: fixed; inset: 0; background: #f4f5f7; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .card { background: #fff; border: 1px solid #e4e6eb; border-radius: 18px; padding: 24px; width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 14px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Courier New', monospace; }
+    body { background: #070b09; color: #39ff14; min-height: 100dvh; display: flex; justify-content: center; align-items: center; padding: 14px; }
+    .terminal { width: 100%; max-width: 520px; border: 1px solid #1f5c2e; background: #0b120e; padding: 18px; border-radius: 10px; box-shadow: 0 0 25px rgba(57, 255, 20, 0.08); display: flex; flex-direction: column; gap: 14px; }
+    .header { display: flex; justify-content: space-between; font-size: 13px; border-bottom: 1px solid #1f5c2e; padding-bottom: 8px; color: #7ae582; }
+    canvas { width: 100%; height: 110px; background: #040806; border: 1px solid #163d20; border-radius: 6px; display: block; }
+    .controls { display: flex; flex-direction: column; gap: 6px; }
+    .freq-row { display: flex; justify-content: space-between; font-size: 14px; font-weight: bold; }
+    input[type=range] { width: 100%; accent-color: #39ff14; cursor: pointer; height: 28px; }
+    .screen { background: #050a07; border: 1px dashed #246b35; padding: 12px; border-radius: 6px; min-height: 92px; font-size: 14px; line-height: 1.45; }
+    .hint { color: #88b091; font-size: 12px; margin-top: 6px; }
     .row { display: flex; gap: 8px; }
-    button { padding: 10px 14px; border-radius: 10px; border: 1px solid #e4e6eb; background: #f4f5f7; font-weight: 600; cursor: pointer; }
-    input { width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid #e4e6eb; font-size: 15px; outline: none; }
-    .colors { display: flex; justify-content: space-between; }
-    .dot { width: 32px; height: 32px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; }
-    .dot.active { border-color: #18181b; }
-    .dark-btn { background: #18181b; color: #fff; border: none; }
-    header { padding: 12px 16px; border-bottom: 1px solid #e4e6eb; display: flex; flex-direction: column; gap: 10px; }
-    .top { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; }
-    #status { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ccc; margin-right: 6px; }
-    #status.on { background: #22c55e; }
-    #play-btn { width: 100%; background: #fff7ed; color: #ea580c; border-color: #fed7aa; font-size: 15px; }
-    #chat { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: #f4f5f7; }
-    .msg { max-width: 78%; padding: 10px 14px; border-radius: 14px; background: #fff; border: 1px solid #e4e6eb; align-self: flex-start; font-size: 15px; word-break: break-word; }
-    .msg.me { align-self: flex-end; color: #fff; border: none; }
-    .msg.alert { align-self: center; max-width: 92%; background: #fff7ed; border-color: #fdba74; color: #9a3412; font-weight: 700; text-align: center; }
-    .meta { font-size: 11px; opacity: 0.75; margin-bottom: 3px; display: flex; justify-content: space-between; gap: 10px; }
-    form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid #e4e6eb; }
+    input[type=text] { flex: 1; background: #040806; border: 1px solid #2a7a3d; color: #39ff14; padding: 10px 12px; border-radius: 6px; font-size: 16px; outline: none; text-transform: uppercase; }
+    button { background: #133b1d; color: #39ff14; border: 1px solid #39ff14; padding: 10px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 14px; }
+    button:active { background: #39ff14; color: #050a07; }
+    #start-overlay { position: fixed; inset: 0; background: rgba(4, 8, 6, 0.95); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; z-index: 10; text-align: center; padding: 20px; }
   </style>
 </head>
 <body>
-  <div id="login">
-    <div class="card">
-      <h2 style="text-align:center">Выбор профиля</h2>
-      <div class="row">
-        <button type="button" style="flex:1" onclick="preset('zatfrey','#2563eb')">zatfrey</button>
-        <button type="button" style="flex:1" onclick="preset('sanek','#16a34a')">sanek</button>
-      </div>
-      <input id="nick" placeholder="Или свой ник..." maxlength="20">
-      <div class="colors" id="colors">
-        <div class="dot active" data-c="#2563eb" style="background:#2563eb"></div>
-        <div class="dot" data-c="#16a34a" style="background:#16a34a"></div>
-        <div class="dot" data-c="#9333ea" style="background:#9333ea"></div>
-        <div class="dot" data-c="#e11d48" style="background:#e11d48"></div>
-        <div class="dot" data-c="#ea580c" style="background:#ea580c"></div>
-      </div>
-      <button type="button" class="dark-btn" onclick="enter()">Войти</button>
+
+<div id="start-overlay">
+  <div style="font-size: 20px; letter-spacing: 2px;">[ СИСТЕМА ПЕРЕХВАТА ]</div>
+  <div style="color: #88b091; font-size: 13px; max-width: 320px;">Обнаружены 3 скрытых радиомаяка. Настрой частоту, расшифруй сигналы и открой доступ.</div>
+  <button onclick="boot()">ЗАПУСТИТЬ СКАНЕР</button>
+</div>
+
+<div class="terminal">
+  <div class="header">
+    <span id="lvl-title">МАЯК 1 / 3</span>
+    <span id="sig-qual">СИГНАЛ: 0%</span>
+  </div>
+
+  <canvas id="scope" width="480" height="110"></canvas>
+
+  <div class="controls">
+    <div class="freq-row">
+      <span>ЧАСТОТА: <span id="freq-val">98.5</span> MHz</span>
+      <button type="button" id="morse-btn" onclick="playMorse()" style="padding: 4px 10px; font-size: 12px;">🔊 СИГНАЛ</button>
     </div>
+    <input type="range" id="tuner" min="880" max="1080" value="985">
   </div>
 
-  <div class="app">
-    <header>
-      <div class="top">
-        <div><span id="status"></span><span id="me-name"></span></div>
-        <div class="row">
-          <button type="button" id="snd-btn" onclick="toggleSnd()">🔔</button>
-          <button type="button" onclick="openLogin()">Профиль</button>
-        </div>
-      </div>
-      <button type="button" id="play-btn" onclick="callPlay()">⚡ Быстро играть</button>
-    </header>
-    <div id="chat"></div>
-    <form id="form">
-      <input id="txt" placeholder="Сообщение..." autocomplete="off" required>
-      <button type="submit" id="send" class="dark-btn">➤</button>
-    </form>
+  <div class="screen" id="output">
+    Вращай регулятор частоты, чтобы поймать чистую волну...
   </div>
 
-  <script>
-    const HOST = ['https:/', 'ntfy.sh'].join('/');
-    const TOPIC = 'sasha_loxforgames';
-    let user = localStorage.getItem('u_name') || '';
-    let color = localStorage.getItem('u_color') || '#2563eb';
-    let snd = localStorage.getItem('u_snd') !== '0';
-    let seen = new Set(), init = true, ctx = null, es = null;
+  <div class="row">
+    <input type="text" id="code-in" placeholder="ВВЕДИ КОД ДОСТУПА..." autocomplete="off">
+    <button type="button" onclick="checkCode()">ВВОД</button>
+  </div>
+</div>
 
-    document.querySelectorAll('.dot').forEach(d => d.onclick = () => {
-      document.querySelectorAll('.dot').forEach(x => x.classList.remove('active'));
-      d.classList.add('active');
-      color = d.dataset.c;
-    });
+<script>
+  const LEVELS = [
+    {
+      freq: 914,
+      cipher: ".-.. ..- -. .-",
+      morse: ".-.. ..- -. .-",
+      hint: "Подсказка: Азбука Морзе (латиница, 4 буквы). .-.. = L, ..- = U, -. = N, .- = A",
+      answer: "LUNA"
+    },
+    {
+      freq: 1028,
+      cipher: "KHOOR",
+      morse: "... --- ...",
+      hint: "Подсказка: Шифр Цезаря со сдвигом +3 назад (K -> H, H -> E...). Стандартное приветствие.",
+      answer: "HELLO"
+    },
+    {
+      freq: 962,
+      cipher: "01001110 01000101 01001111",
+      morse: "-. . ---",
+      hint: "Подсказка: Двоичный код ASCII (3 буквы) или послушай морзянку кнопкой выше.",
+      answer: "NEO"
+    }
+  ];
 
-    function beep(urgent) {
-      if (!snd) return;
-      try {
-        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-        if (ctx.state === 'suspended') ctx.resume();
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.frequency.value = urgent ? 880 : 620;
-        g.gain.setValueAtTime(0.08, ctx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25);
+  let cur = 0, ctx = null, staticGain = null, locked = false;
+  const tuner = document.getElementById('tuner');
+  const canvas = document.getElementById('scope');
+  const c2d = canvas.getContext('2d');
+
+  function boot() {
+    document.getElementById('start-overlay').style.display = 'none';
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    noise.loop = true;
+    staticGain = ctx.createGain();
+    staticGain.gain.value = 0.03;
+    noise.connect(staticGain);
+    staticGain.connect(ctx.destination);
+    noise.start();
+    updateTuner();
+    draw();
+  }
+
+  function getStrength() {
+    if (cur >= LEVELS.length) return 1;
+    const diff = Math.abs(Number(tuner.value) - LEVELS[cur].freq);
+    return Math.max(0, 1 - diff / 35);
+  }
+
+  function updateTuner() {
+    const f = (Number(tuner.value) / 10).toFixed(1);
+    document.getElementById('freq-val').textContent = f;
+    if (cur >= LEVELS.length) return;
+
+    const s = getStrength();
+    document.getElementById('sig-qual').textContent = `СИГНАЛ: ${Math.round(s * 100)}%`;
+    if (staticGain) staticGain.gain.value = 0.04 * (1 - s * 0.85);
+
+    const out = document.getElementById('output');
+    if (s > 0.88) {
+      locked = true;
+      out.innerHTML = `<div><b>[ПЕРЕХВАТ УСТАНОВЛЕН]:</b> ${LEVELS[cur].cipher}</div><div class="hint">${LEVELS[cur].hint}</div>`;
+    } else {
+      locked = false;
+      const chars = "#$%&@*!?/\\01";
+      let junk = "";
+      for (let i = 0; i < 26; i++) junk += chars[Math.floor(Math.random() * chars.length)];
+      out.innerHTML = `<span style="opacity:0.6">ПОМЕХИ: ${junk}</span>`;
+    }
+  }
+
+  tuner.oninput = updateTuner;
+
+  function playMorse() {
+    if (!ctx || cur >= LEVELS.length) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    const code = LEVELS[cur].morse;
+    let t = ctx.currentTime + 0.05;
+    for (const ch of code) {
+      if (ch === '.' || ch === '-') {
+        const dur = ch === '.' ? 0.09 : 0.24;
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.frequency.value = 720;
+        g.gain.setValueAtTime(0.12, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
         o.connect(g); g.connect(ctx.destination);
-        o.start(); o.stop(ctx.currentTime + 0.25);
-      } catch (e) {}
+        o.start(t); o.stop(t + dur);
+        t += dur + 0.08;
+      } else {
+        t += 0.18;
+      }
     }
+  }
 
-    function toggleSnd() {
-      snd = !snd;
-      localStorage.setItem('u_snd', snd ? '1' : '0');
-      document.getElementById('snd-btn').textContent = snd ? '🔔' : '🔕';
-      if (snd) beep(false);
-    }
-
-    function preset(n, c) {
-      document.getElementById('nick').value = n;
-      color = c;
-      enter();
-    }
-
-    function enter() {
-      const val = document.getElementById('nick').value.trim();
-      if (!val) return;
-      user = val;
-      localStorage.setItem('u_name', user);
-      localStorage.setItem('u_color', color);
-      document.getElementById('login').style.display = 'none';
-      document.getElementById('me-name').textContent = user;
-      document.getElementById('me-name').style.color = color;
-      document.getElementById('send').style.background = color;
-      beep(false);
-      connect();
-    }
-
-    function openLogin() {
-      document.getElementById('nick').value = user;
-      document.getElementById('login').style.display = 'flex';
-    }
-
-    function addMsg(sender, col, text, urgent, ts) {
-      const box = document.getElementById('chat');
-      const div = document.createElement('div');
-      const me = sender === user;
-      const d = new Date((ts || Date.now() / 1000) * 1000);
-      const time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-      div.className = urgent ? 'msg alert' : (me ? 'msg me' : 'msg');
-      if (me && !urgent) div.style.background = col || color;
-      const meta = document.createElement('div');
-      meta.className = 'meta';
-      const who = document.createElement('b');
-      who.textContent = urgent ? 'СРОЧНЫЙ СБОР' : sender;
-      if (!me && !urgent && col) who.style.color = col;
-      const tm = document.createElement('span');
-      tm.textContent = time;
-      meta.append(who, tm);
-      div.append(meta, document.createTextNode(text));
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-    }
-
-    function sendMsg(text, urgent) {
-      if (!user) return;
-      beep(urgent);
-      const tag = (urgent ? 'URGENT' : 'MSG') + '|' + user + '|' + color;
-      fetch(HOST, {
-        method: 'POST',
-        body: JSON.stringify({
-          topic: TOPIC,
-          message: text,
-          title: tag,
-          priority: urgent ? 4 : 3
-        })
-      })
-      .then(res => {
-        if (!res.ok) throw new Error();
-      })
-      .catch(() => addMsg('Система', '#e11d48', 'Ошибка отправки', false));
-    }
-
-    function callPlay() {
-      sendMsg('⚡ ' + user + ' зовёт играть!', true);
-    }
-
-    document.getElementById('form').onsubmit = e => {
-      e.preventDefault();
-      const inp = document.getElementById('txt');
-      if (!inp.value.trim()) return;
-      sendMsg(inp.value.trim(), false);
+  function checkCode() {
+    if (cur >= LEVELS.length) return;
+    const inp = document.getElementById('code-in');
+    const val = inp.value.trim().toUpperCase();
+    if (!val) return;
+    if (val === LEVELS[cur].answer) {
+      cur++;
       inp.value = '';
-    };
-
-    function connect() {
-      if (es) es.close();
-      document.getElementById('chat').innerHTML = '';
-      seen.clear();
-      init = true;
-      setTimeout(() => init = false, 1500);
-      es = new EventSource(HOST + '/' + TOPIC + '/sse?since=12h');
-      es.onopen = () => document.getElementById('status').classList.add('on');
-      es.onerror = () => document.getElementById('status').classList.remove('on');
-      es.onmessage = e => {
-        const data = JSON.parse(e.data);
-        if (data.event !== 'message' || seen.has(data.id)) return;
-        seen.add(data.id);
-        const t = data.title || '';
-        const p1 = t.indexOf('|'), p2 = p1 > -1 ? t.indexOf('|', p1 + 1) : -1;
-        let urgent = false, sender = t || 'Участник', col = '#2563eb';
-        if (p1 > -1 && p2 > -1) {
-          urgent = t.slice(0, p1) === 'URGENT';
-          sender = t.slice(p1 + 1, p2);
-          col = t.slice(p2 + 1);
-        }
-        if (!init && sender !== user) beep(urgent);
-        addMsg(sender, col, data.message, urgent, data.time);
-      };
+      if (cur >= LEVELS.length) {
+        if (staticGain) staticGain.gain.value = 0;
+        document.getElementById('lvl-title').textContent = "ДОСТУП ОТКРЫТ";
+        document.getElementById('sig-qual').textContent = "СИГНАЛ: 100%";
+        document.getElementById('output').innerHTML = `<b>ВСЕ МАЯКИ ВЗЛОМАНЫ.</b><div class="hint">Секретный ключ: [OMEGA-77]. Ты прошёл симуляцию перехвата!</div>`;
+      } else {
+        document.getElementById('lvl-title').textContent = `МАЯК ${cur + 1} / ${LEVELS.length}`;
+        updateTuner();
+      }
+    } else {
+      inp.style.borderColor = '#ff3b3b';
+      setTimeout(() => inp.style.borderColor = '#2a7a3d', 500);
     }
+  }
 
-    document.getElementById('snd-btn').textContent = snd ? '🔔' : '🔕';
-    if (user) {
-      document.getElementById('login').style.display = 'none';
-      document.getElementById('me-name').textContent = user;
-      document.getElementById('me-name').style.color = color;
-      document.getElementById('send').style.background = color;
-      connect();
+  function draw() {
+    requestAnimationFrame(draw);
+    const s = getStrength();
+    c2d.fillStyle = '#040806';
+    c2d.fillRect(0, 0, canvas.width, canvas.height);
+    c2d.strokeStyle = s > 0.88 ? '#39ff14' : '#1f7a34';
+    c2d.lineWidth = 2;
+    c2d.beginPath();
+    const time = Date.now() * 0.008;
+    for (let x = 0; x < canvas.width; x++) {
+      const clean = Math.sin(x * 0.05 + time) * 28 * s;
+      const noise = (Math.random() - 0.5) * 45 * (1 - s);
+      const y = canvas.height / 2 + clean + noise;
+      if (x === 0) c2d.moveTo(x, y); else c2d.lineTo(x, y);
     }
-  </script>
+    c2d.stroke();
+  }
+</script>
 </body>
 </html>
